@@ -32,12 +32,13 @@ Open Questions for Transport Data (?)
 
 
 2. OPEN-METEO WEATHER API
-- Endpoint: https://api.open-meteo.com/v1/forecast?latitude=51.1079&longitude=17.0385&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&timezone=auto&forecast_days=1
-- Structure: Returns metadata (latitude, longitude, timezone, hourly_units) and an hourly dictionary containing parallel arrays of length 24 (for 1 day).
+
+- Endpoint: https://api.open-meteo.com/v1/forecast?latitude=51.1079&longitude=17.0385&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&timezone=UTC&forecast_days=1
+- Structure: Returns metadata (latitude, longitude, elevation, timezone, timezone_abbreviation, utc_offset_seconds, hourly_units) and an hourly dictionary containing parallel arrays of equal length (24 values per day).
 - Hourly Fields (hourly):
-  - time: ISO datetime strings (YYYY-MM-DDTHH:00).
-  - temperature_2m: Air temperature at 2 meters (°C).
-  - precipitation: Total precipitation (mm).
-  - weather_code: WMO weather condition code.
-  - wind_speed_10m: Wind speed at 10 meters (km/h).
-- Note for Pipeline: Replace timezone=auto with explicit timezone=Europe/Warsaw in production scripts for deterministic timestamps.
+  - time: ISO datetime strings in UTC (YYYY-MM-DDTHH:MM), used to align weather data with vehicle timestamps.
+  - temperature_2m: Air temperature at 2 meters (°C), useful for analyzing cold/heat effects on transit.
+  - precipitation: Total hourly precipitation (mm), key field for checking rain and snow impact on delays and speeds.
+  - weather_code: WMO weather condition code, useful for grouping weather states.
+  - wind_speed_10m: Wind speed at 10 meters (km/h), secondary weather factor for strong winds.
+- Note for Pipeline: Use explicit timezone=UTC in ingestion requests to match UTC timestamps across raw files and downstream analysis.
