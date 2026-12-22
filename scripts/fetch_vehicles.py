@@ -5,16 +5,8 @@ from pathlib import Path
 
 import requests
 
-TRANSPORT_URL = "https://api.open-data.cui.wroclaw.pl/od3-records/data/14"
-
-BASE_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_RAW_DIR = BASE_DIR / "data" / "raw"
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-)
-logger = logging.getLogger(__name__)
+from config import TRANSPORT_URL, DEFAULT_RAW_DIR, REQUEST_TIMEOUT, TIMESTAMP_FORMAT, logger
+from scripts.config import build_raw_filepath, format_utc_timestamp
 
 
 def fetch_vehicles(url: str = TRANSPORT_URL, timeout: int = 10) -> dict | None:
@@ -49,8 +41,7 @@ def safe_raw_vehicles (payload: dict, output_dir: Path = DEFAULT_RAW_DIR)-> Path
         logger.warning("Empty payload received")
         return None
     output_dir.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    file_path = output_dir /f"vehicles_{timestamp}.json"
+    file_path = build_raw_filepath("vehicles",datetime.now(timezone.utc))
     try:
         with file_path.open( "w", encoding= "utf-8") as file:
             json.dump(payload, file, ensure_ascii= False, indent=2)
