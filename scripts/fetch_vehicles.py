@@ -5,10 +5,19 @@ from pathlib import Path
 
 import requests
 
-from config import TRANSPORT_URL, DEFAULT_RAW_DIR, REQUEST_TIMEOUT, TIMESTAMP_FORMAT, logger
-from scripts.config import build_raw_filepath, format_utc_timestamp
-
-
+from scripts.config import (
+    DEFAULT_RAW_DIR,
+    TRANSPORT_URL,
+    REQUEST_TIMEOUT,
+    REQUEST_TIMEOUT_SEC,
+    TIMESTAMP_FORMAT,
+    append_jsonl,
+    build_daily_jsonl_path,
+    build_raw_filepath,
+    format_utc_timestamp,
+    logger,
+    wrap_response,
+)
 def fetch_vehicles(url: str = TRANSPORT_URL, timeout: int = 10) -> dict | None:
     try:
         response = requests.get(url, timeout=timeout)
@@ -36,7 +45,7 @@ def fetch_vehicles(url: str = TRANSPORT_URL, timeout: int = 10) -> dict | None:
     return payload
 
 
-def safe_raw_vehicles (payload: dict, output_dir: Path = DEFAULT_RAW_DIR)-> Path|None:
+def save_raw_vehicles (payload: dict, output_dir: Path = DEFAULT_RAW_DIR)-> Path|None:
     if not payload:
         logger.warning("Empty payload received")
         return None
@@ -49,13 +58,20 @@ def safe_raw_vehicles (payload: dict, output_dir: Path = DEFAULT_RAW_DIR)-> Path
         logger.error("Failed to write data to %s : %s",file_path, exc)
         return None
 
-    logger.info(f"Saved raw vehicles data to {file_path}")
+    logger.info("Saved raw vehicles data to %s",file_path)
     return file_path
 
 
 
 if __name__ == '__main__' :
-    data = fetch_vehicles(TRANSPORT_URL)
-    if data is not None:
-        saved_path = safe_raw_vehicles(data)
-        print(f'Saved raw vehicles data to {saved_path}')
+    response = requests.get(TRANSPORT_URL, timeout=REQUEST_TIMEOUT_SEC)
+    data = response.json()
+
+    record = wrap_response(
+        source="open_vehicles",
+        http_status=response.status_code,
+        payload=data,
+    )
+    target_path = build_daily_jsonl_path("vehicles")
+    append_jsonl(record, target_path)
+    print(f"Saved vehicles record to {target_path}")

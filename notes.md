@@ -42,3 +42,13 @@ Open Questions for Transport Data (?)
   - weather_code: WMO weather condition code, useful for grouping weather states.
   - wind_speed_10m: Wind speed at 10 meters (km/h), secondary weather factor for strong winds.
 - Note for Pipeline: Use explicit timezone=UTC in ingestion requests to match UTC timestamps across raw files and downstream analysis.
+
+3. INGESTION & STORAGE DESIGN 
+- Polling Cadence: Start with once per minute (1,440 requests/day) for transport to avoid overloading the API.
+- Payload Size & Daily Estimate: ~42,626 bytes (~41.6 KB) per transport snapshot -> ~58.5 MB/day uncompressed at 1 req/min (before adding metadata or compression).
+- Storage Format: Daily JSONL files (one JSON object per line with metadata: fetched_at_utc, source, http_status) instead of thousands of separate .json files.
+- Freshness & Comparison Check (2026-12-15 snapshots):
+  - vehicles_20261215_190748.json and vehicles_20261215_191005.json are byte-for-byte identical (matching SHA256 hash).
+  - harvested_at range: 2026-12-11T15:32:13.014111+01:00 -> 2026-12-11T15:32:13.108145+01:00 (uses +01:00 offset, matching Europe/Warsaw winter time).
+  - Max Data_Aktualizacji: 2026-12-11T15:32:09.323000.
+  - Active entries (non-empty Nazwa_Linii): 54 in this snapshot.

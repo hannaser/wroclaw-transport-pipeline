@@ -4,10 +4,19 @@ from pathlib import Path
 
 import requests
 
-from config import METEO_URL, DEFAULT_RAW_DIR, REQUEST_TIMEOUT, TIMESTAMP_FORMAT, logger
-from scripts.config import build_raw_filepath
-
-
+from scripts.config import (
+    DEFAULT_RAW_DIR,
+    METEO_URL,
+    REQUEST_TIMEOUT,
+    REQUEST_TIMEOUT_SEC,
+    TIMESTAMP_FORMAT,
+    append_jsonl,
+    build_daily_jsonl_path,
+    build_raw_filepath,
+    format_utc_timestamp,
+    logger,
+    wrap_response,
+)
 def fetch_weather(url: str = METEO_URL, timeout: int = 10) -> dict | None:
     try:
         response = requests.get(url, timeout=timeout)
@@ -48,13 +57,20 @@ def save_raw_weather (payload: dict, output_dir: Path = DEFAULT_RAW_DIR)-> Path|
         logger.error("Failed to write data to %s : %s",file_path, exc)
         return None
 
-    logger.info(f"Saved raw weather data to %s", file_path)
+    logger.info("Saved raw weather data to %s", file_path)
     return file_path
 
 
 
 if __name__ == '__main__' :
-    data = fetch_weather(METEO_URL)
-    if data is not None:
-        saved_path = save_raw_weather(data)
-        print(f'Saved raw weather data to {saved_path}')
+    response = requests.get(METEO_URL, timeout=REQUEST_TIMEOUT_SEC)
+    data = response.json()
+
+    record = wrap_response(
+        source="open_meteo",
+        http_status=response.status_code,
+        payload=data,
+    )
+    target_path = build_daily_jsonl_path("weather")
+    append_jsonl(record, target_path)
+    print(f"Saved weather record to {target_path}")
