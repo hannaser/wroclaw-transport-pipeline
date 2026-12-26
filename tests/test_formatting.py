@@ -16,3 +16,5 @@ def test_build_raw_filepath() -> None:
     ts_fmt = "%Y%m%d_%H%M%S"
     path = build_raw_filepath("weather", dt, output_dir = tmp_dir, fmt=ts_fmt)
     assert path == Path("tmp_raw/weather_20261222_193233.json")
+
+

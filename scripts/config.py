@@ -1,12 +1,14 @@
 import json
 import logging
 import os
+import sys
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any
-
+from logging.handlers import RotatingFileHandler
 import requests
 from dotenv import load_dotenv
+import time
 
 REQUEST_TIMEOUT = 10
 TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
@@ -15,11 +17,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_RAW_DIR = BASE_DIR / "data" / "raw"
 load_dotenv(BASE_DIR / ".env")
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s",
-)
-logger = logging.getLogger(__name__)
+LOGS_DIR = BASE_DIR / "logs"
+LOG_FILE = LOGS_DIR/"collector.log"
+
 
 
 def format_utc_timestamp(dt: datetime, fmt: str = TIMESTAMP_FORMAT) -> str:
@@ -93,3 +93,58 @@ def wrap_response(
         "http_status": http_status,
         "payload": payload,
     }
+
+def setup_logging(level : int = logging.INFO)-> logging.Logger:
+    pipeline_logger = logging.getLogger("wroclaw_pipeline")
+    pipeline_logger.setLevel(level)
+    pipeline_logger.propagate = False
+
+    if pipeline_logger.handlers:
+        return pipeline_logger
+
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    formatter = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s : %(message)s"
+    )
+
+    console_handler = logging.StreamHandler()
+    console_handler.setFormatter(formatter)
+
+    file_handler = RotatingFileHandler(LOG_FILE,maxBytes = 1_000_000, backupCount=3, encoding ="utf-8",)
+    file_handler.setFormatter(formatter)
+
+    pipeline_logger.addHandler(console_handler)
+    pipeline_logger.addHandler(file_handler)
+    return pipeline_logger
+
+
+logger = setup_logging()
+
+def fetch_json_with_retries( url:str, timeout:int = REQUEST_TIMEOUT_SEC, max_attempts : int = 3,backoff_base : float = 1.0,) -> tuple[int | None, dict|list|None]:
+    for attempt in range(1,max_attempts+1):
+        try:
+            response = requests.get(url, timeout = timeout)
+            status = response.status_code
+
+            if status != 200:
+                logger.warning("Attempt %d/%d : HTTP %s for %s", attempt, max_attempts, status, url,
+                )
+            else:
+                try:
+                    payload = response.json()
+                except ValueError as exc:
+                    logger.warning("Attempt %d/%d : HTTP %s for %s", attempt, max_attempts, url, exc,)
+                    payload = None
+
+                if payload:
+                    return status, payload
+                logger.warning("Attempt %d/%d : HTTP %s for %s", attempt, max_attempts, url,)
+        except requests.RequestException as exc:
+            logger.warning("Attempt %d/%d : HTTP %s for %s", attempt, max_attempts, url, exc,)
+
+        if attempt < max_attempts:
+            sleep_sec = backoff_base * (2 ** (attempt-1))
+            time.sleep(sleep_sec)
+
+    logger.error("All %d attempts failed for %s", max_attempts, url)
+    return None, None
+

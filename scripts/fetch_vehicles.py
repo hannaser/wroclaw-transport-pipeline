@@ -17,6 +17,7 @@ from scripts.config import (
     format_utc_timestamp,
     logger,
     wrap_response,
+    fetch_json_with_retries,
 )
 def fetch_vehicles(url: str = TRANSPORT_URL, timeout: int = 10) -> dict | None:
     try:
@@ -64,14 +65,19 @@ def save_raw_vehicles (payload: dict, output_dir: Path = DEFAULT_RAW_DIR)-> Path
 
 
 if __name__ == '__main__' :
-    response = requests.get(TRANSPORT_URL, timeout=REQUEST_TIMEOUT_SEC)
-    data = response.json()
-
-    record = wrap_response(
-        source="open_vehicles",
-        http_status=response.status_code,
-        payload=data,
+    status_code, payload = fetch_json_with_retries(
+        TRANSPORT_URL,
+        timeout=REQUEST_TIMEOUT_SEC,
     )
-    target_path = build_daily_jsonl_path("vehicles")
-    append_jsonl(record, target_path)
-    print(f"Saved vehicles record to {target_path}")
+
+    if payload is None or status_code is None:
+        logger.error("Skipping JSONL write for open_vehicles due to failde fetch")
+    else:
+        record = wrap_response(
+            source="open_vehicles",
+            http_status=status_code,
+            payload=payload,
+        )
+        target_path = build_daily_jsonl_path("vehicles")
+        append_jsonl(record, target_path)
+        logger.info(f"Saved vehicles record to %s", target_path)
