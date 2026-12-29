@@ -4,6 +4,7 @@
 .venv
 env/
 venv/
+.venv/
 ENV/
 env.bak/
 venv.bak/
@@ -12,6 +13,7 @@ venv.bak/
 __pycache__/
 *.py[codz]
 *$py.class
+.pytest_cache/
 
 data/
 
