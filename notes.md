@@ -52,3 +52,14 @@ Open Questions for Transport Data (?)
   - harvested_at range: 2026-12-11T15:32:13.014111+01:00 -> 2026-12-11T15:32:13.108145+01:00 (uses +01:00 offset, matching Europe/Warsaw winter time).
   - Max Data_Aktualizacji: 2026-12-11T15:32:09.323000.
   - Active entries (non-empty Nazwa_Linii): 54 in this snapshot.
+
+4. WEEK 2 REVIEW 
+
+- What clicked:
+  - Checking raw JSONL files with pandas (inspect_raw.py) quickly catches bad lines, payload drift, and unexpected time gaps.
+  - Keeping .env, data/, and logs/ out of Git via .gitignore keeps the repo clean.
+  - Multi-interval polling (vehicles every minute, weather hourly) + RotatingFileHandler + clean Ctrl+C shutdown held up over ~4.5 hours with 0 errors.
+- What's still unclear / next improvements:
+  - Consolidate shared polling/retry boilerplate if more sources are added.
+  - Decide on compression/archiving for older vehicles_*.jsonl files once multi-day runs start.
+  - Later on, evaluate moving from manual laptop runs to a scheduled task or small VPS if 24/7 coverage becomes necessary.
